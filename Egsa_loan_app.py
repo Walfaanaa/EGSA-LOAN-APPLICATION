@@ -1,3 +1,4 @@
+
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -58,10 +59,10 @@ def get_db_connection():
         "autocommit": False
     }
 
-    # Use the TiDB CA certificate when configured.
     ca_path = st.secrets.get("DB_SSL_CA")
 
     if ca_path:
+
         if not Path(ca_path).is_file():
             raise FileNotFoundError(
                 f"CA certificate not found: {ca_path}. "
@@ -87,6 +88,7 @@ def get_table_schema():
     cursor = conn.cursor(dictionary=True)
 
     try:
+
         cursor.execute(
             """
             SELECT COLUMN_NAME, DATA_TYPE, COLUMN_TYPE, EXTRA
@@ -176,6 +178,7 @@ def get_next_loan_id(cursor):
     if "auto_increment" in str(
         loan_id_column["EXTRA"]
     ).lower():
+
         raise ValueError(
             "loan_id is AUTO_INCREMENT. "
             "Remove loan_id from the INSERT and let TiDB generate it."
@@ -187,6 +190,7 @@ def get_next_loan_id(cursor):
         "int", "integer", "bigint", "smallint",
         "mediumint", "tinyint"
     ]:
+
         raise ValueError(
             "loan_id must be a numeric column for sequential numbering."
         )
@@ -210,12 +214,8 @@ def register_loan(data):
     cursor = conn.cursor()
 
     try:
-        # Generate the next sequential loan_id.
-        loan_id = get_next_loan_id(cursor)
 
-        # IMPORTANT:
-        # No duplicate check on id.
-        # The same member can register multiple loans.
+        loan_id = get_next_loan_id(cursor)
 
         columns = [
             "loan_id",
@@ -268,10 +268,12 @@ def register_loan(data):
         return loan_id
 
     except Exception:
+
         conn.rollback()
         raise
 
     finally:
+
         cursor.close()
         conn.close()
 
@@ -284,6 +286,7 @@ def load_loan_history():
     conn = get_db_connection()
 
     try:
+
         query = f"""
             SELECT
                 `loan_id`,
@@ -317,6 +320,7 @@ def find_loan(loan_id):
     conn = get_db_connection()
 
     try:
+
         query = f"""
             SELECT *
             FROM `{DB_TABLE}`
@@ -342,6 +346,7 @@ def update_loan_status(loan_id, new_status):
     cursor = conn.cursor()
 
     try:
+
         cursor.execute(
             f"""
             UPDATE `{DB_TABLE}`
@@ -357,10 +362,52 @@ def update_loan_status(loan_id, new_status):
         return affected_rows
 
     except Exception:
+
         conn.rollback()
         raise
 
     finally:
+
+        cursor.close()
+        conn.close()
+
+
+# ============================================================
+# UPDATE LOAN DUE DATE USING loan_id
+# ============================================================
+def update_loan_due_date(loan_id, new_due_date):
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    try:
+
+        formatted_due_date = format_date_for_column(
+            "due_date",
+            new_due_date
+        )
+
+        cursor.execute(
+            f"""
+            UPDATE `{DB_TABLE}`
+            SET `due_date` = %s
+            WHERE `loan_id` = %s
+            """,
+            (formatted_due_date, loan_id)
+        )
+
+        affected_rows = cursor.rowcount
+        conn.commit()
+
+        return affected_rows
+
+    except Exception:
+
+        conn.rollback()
+        raise
+
+    finally:
+
         cursor.close()
         conn.close()
 
@@ -375,7 +422,8 @@ page = st.sidebar.radio(
     [
         "Register New Loan",
         "Loan History",
-        "Update Loan Status"
+        "Update Loan Status",
+        "Update Due Date"
     ]
 )
 
@@ -388,10 +436,18 @@ if page == "Register New Loan":
     st.header("📝 Register New Short-Term Loan")
 
     try:
-        displayed_next_loan_id = get_next_loan_id(
-            get_db_connection().cursor()
-        )
+
+        conn = get_db_connection()
+        cursor = conn.cursor()
+
+        try:
+            displayed_next_loan_id = get_next_loan_id(cursor)
+        finally:
+            cursor.close()
+            conn.close()
+
     except Exception:
+
         displayed_next_loan_id = None
 
     with st.form("loan_registration_form"):
@@ -403,18 +459,19 @@ if page == "Register New Loan":
             st.subheader("Loan Information")
 
             if displayed_next_loan_id is not None:
+
                 st.number_input(
                     "Next Loan ID (Automatically Generated)",
                     value=displayed_next_loan_id,
                     disabled=True
                 )
+
             else:
+
                 st.info(
                     "Loan ID will be generated when the loan is saved."
                 )
 
-            # Member ID is manually entered.
-            # Duplicate member IDs are allowed.
             record_id = st.number_input(
                 "Member ID",
                 min_value=1,
@@ -514,20 +571,25 @@ if page == "Register New Loan":
     if submitted:
 
         if record_id is None:
+
             st.error("Please enter the member ID.")
 
         elif not to_account.strip():
+
             st.error("Please enter the recipient account number.")
 
         elif not phone_no.strip():
+
             st.error("Please enter the phone number.")
 
         elif not from_account.strip():
+
             st.error("Please enter the source account number.")
 
         else:
 
             try:
+
                 loan_data = {
                     "id": int(record_id),
                     "business_date": business_date,
@@ -543,8 +605,6 @@ if page == "Register New Loan":
                     "status": status
                 }
 
-                # The actual loan_id is generated inside
-                # the database registration transaction.
                 generated_loan_id = register_loan(loan_data)
 
                 st.success(
@@ -556,6 +616,7 @@ if page == "Register New Loan":
                 st.cache_data.clear()
 
             except Exception as e:
+
                 st.error(f"Registration failed: {e}")
 
 
@@ -567,6 +628,7 @@ elif page == "Loan History":
     st.header("📋 Loan History")
 
     try:
+
         df = load_loan_history()
 
         if df.empty:
@@ -618,6 +680,7 @@ elif page == "Loan History":
             )
 
             if status_filter:
+
                 df = df[
                     df["status"].astype(str).isin(status_filter)
                 ]
@@ -640,6 +703,7 @@ elif page == "Loan History":
             )
 
     except Exception as e:
+
         st.error(f"Unable to load loan history: {e}")
 
 
@@ -660,12 +724,14 @@ elif page == "Update Loan Status":
         min_value=1,
         step=1,
         value=None,
-        placeholder="Example: 31"
+        placeholder="Example: 31",
+        key="status_loan_id"
     )
 
     if st.button(
         "Find Loan",
-        use_container_width=True
+        use_container_width=True,
+        key="find_status_loan"
     ):
 
         if loan_id_input is None:
@@ -675,6 +741,7 @@ elif page == "Update Loan Status":
         else:
 
             try:
+
                 found = find_loan(int(loan_id_input))
 
                 if found.empty:
@@ -695,6 +762,7 @@ elif page == "Update Loan Status":
                     )
 
             except Exception as e:
+
                 st.error(f"Search failed: {e}")
 
     if "selected_loan" in st.session_state:
@@ -741,16 +809,19 @@ elif page == "Update Loan Status":
         new_status = st.selectbox(
             "Select New Status",
             STATUSES,
-            index=STATUSES.index(selected_status)
+            index=STATUSES.index(selected_status),
+            key=f"new_status_{loan['loan_id']}"
         )
 
         if st.button(
             "Update Loan Status",
             type="primary",
-            use_container_width=True
+            use_container_width=True,
+            key="update_status_button"
         ):
 
             try:
+
                 affected = update_loan_status(
                     loan["loan_id"],
                     new_status
@@ -772,15 +843,164 @@ elif page == "Update Loan Status":
 
                 else:
 
-                    # A zero row count can mean the status
-                    # was already equal to the selected value.
                     st.info(
                         "No change was necessary. "
                         "The loan may already have this status."
                     )
 
             except Exception as e:
+
                 st.error(f"Status update failed: {e}")
+
+
+# ============================================================
+# PAGE 4: UPDATE LOAN DUE DATE
+# ============================================================
+elif page == "Update Due Date":
+
+    st.header("📅 Update Loan Due Date")
+
+    st.write(
+        "Enter the Loan ID (primary key) to find and update "
+        "the due date of a specific loan record."
+    )
+
+    loan_id_input = st.number_input(
+        "Enter Loan ID",
+        min_value=1,
+        step=1,
+        value=None,
+        placeholder="Example: 31",
+        key="due_date_loan_id"
+    )
+
+    if st.button(
+        "Find Loan",
+        use_container_width=True,
+        key="find_due_date_loan"
+    ):
+
+        if loan_id_input is None:
+
+            st.warning("Please enter the Loan ID.")
+
+        else:
+
+            try:
+
+                found = find_loan(int(loan_id_input))
+
+                if found.empty:
+
+                    st.error(
+                        f"No loan found with Loan ID "
+                        f"{int(loan_id_input)}."
+                    )
+
+                    st.session_state.pop(
+                        "selected_due_date_loan",
+                        None
+                    )
+
+                else:
+
+                    st.session_state["selected_due_date_loan"] = (
+                        found.iloc[0].to_dict()
+                    )
+
+            except Exception as e:
+
+                st.error(f"Search failed: {e}")
+
+    if "selected_due_date_loan" in st.session_state:
+
+        loan = st.session_state["selected_due_date_loan"]
+
+        st.divider()
+        st.subheader("Loan Details")
+
+        details = pd.DataFrame(
+            [
+                {"Field": "Loan ID", "Value": loan.get("loan_id")},
+                {"Field": "Member ID", "Value": loan.get("id")},
+                {"Field": "Loan Type", "Value": loan.get("loan_type")},
+                {"Field": "Business Date", "Value": loan.get("business_date")},
+                {"Field": "Disbursed Amount", "Value": loan.get("disbursed_amount")},
+                {"Field": "Interest Rate", "Value": loan.get("interest_rate")},
+                {"Field": "Interest Amount", "Value": loan.get("interest_amount")},
+                {"Field": "Collection Amount", "Value": loan.get("collection_amount")},
+                {"Field": "Current Due Date", "Value": loan.get("due_date")},
+                {"Field": "Current Status", "Value": loan.get("status")}
+            ]
+        )
+
+        st.dataframe(
+            details,
+            use_container_width=True,
+            hide_index=True
+        )
+
+        # Convert existing due date to Python date.
+        current_due_date = pd.to_datetime(
+            loan.get("due_date"),
+            errors="coerce"
+        )
+
+        if pd.isna(current_due_date):
+
+            current_due_date = date.today()
+
+        else:
+
+            current_due_date = current_due_date.date()
+
+        new_due_date = st.date_input(
+            "Select New Due Date",
+            value=current_due_date,
+            key=f"new_due_date_{loan['loan_id']}"
+        )
+
+        if st.button(
+            "Update Loan Due Date",
+            type="primary",
+            use_container_width=True,
+            key="update_due_date_button"
+        ):
+
+            try:
+
+                affected = update_loan_due_date(
+                    loan["loan_id"],
+                    new_due_date
+                )
+
+                if affected > 0:
+
+                    st.success(
+                        f"Loan ID {loan['loan_id']} due date "
+                        f"successfully updated to "
+                        f"{new_due_date.strftime('%d-%b-%Y')}."
+                    )
+
+                    st.session_state.pop(
+                        "selected_due_date_loan",
+                        None
+                    )
+
+                    st.cache_data.clear()
+
+                else:
+
+                    st.info(
+                        "No change was necessary. "
+                        "The due date may already be the selected date."
+                    )
+
+            except Exception as e:
+
+                st.error(
+                    f"Due date update failed: {e}"
+                )
 
 
 # ============================================================
