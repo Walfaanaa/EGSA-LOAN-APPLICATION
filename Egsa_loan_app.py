@@ -28,7 +28,7 @@ DEFAULT_FROM_ACCOUNT = "1000724673337"
 
 STATUSES = [
     "In Progress",
-    "Completed",
+    "completed",
     "Overdue",
     "Cancelled"
 ]
