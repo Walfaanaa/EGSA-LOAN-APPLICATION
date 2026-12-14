@@ -489,19 +489,16 @@ if page == "Register New Loan":
                 list(LOAN_LEVELS.keys())
             )
 
-            loan_config = LOAN_LEVELS[loan_type]
+           loan_config = LOAN_LEVELS[loan_type]
 
-            disbursed_amount = loan_config["amount"]-(disbursed_amount * interest_rate / 100)
-            interest_rate = loan_config["rate"]
-            loan_term = loan_config["term"]
+          loan_principal = loan_config["amount"]
+          interest_rate = loan_config["interest_rate"]
 
-            interest_amount = (
-                disbursed_amount * interest_rate / 100
-            )
+        interest_amount = loan_principal * interest_rate / 100
 
-            collection_amount = (
-                disbursed_amount 
-            )
+       disbursed_amount = loan_principal - interest_amount
+
+        collection_amount = loan_principal
 
             due_date = business_date + timedelta(
                 days=loan_term
