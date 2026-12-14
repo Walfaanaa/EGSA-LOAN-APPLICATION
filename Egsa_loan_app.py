@@ -491,7 +491,7 @@ if page == "Register New Loan":
 
             loan_config = LOAN_LEVELS[loan_type]
 
-            disbursed_amount = (loan_config["amount"]-(disbursed_amount * interest_rate / 100)
+            disbursed_amount = loan_config["amount"]-(disbursed_amount * interest_rate / 100)
             interest_rate = loan_config["rate"]
             loan_term = loan_config["term"]
 
