@@ -500,7 +500,7 @@ if page == "Register New Loan":
             )
 
             collection_amount = (
-                disbursed_amount + interest_amount
+                disbursed_amount 
             )
 
             due_date = business_date + timedelta(
