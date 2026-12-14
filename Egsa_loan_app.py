@@ -126,6 +126,9 @@ def get_table_schema():
         conn.close()
 
 
+# ============================================================
+# DATA TYPE CONVERSION
+# ============================================================
 def convert_value(column_name, value):
 
     schema = get_table_schema()
@@ -234,18 +237,25 @@ def register_loan(data):
 
         values = [
             convert_value("loan_id", loan_id),
+
             format_date_for_column(
                 "business_date", data["business_date"]
             ),
+
             convert_value("id", data["id"]),
             data["loan_type"],
             data["disbursed_amount"],
             data["interest_rate"],
             data["interest_amount"],
             data["collection_amount"],
+
             convert_value("from_account", data["from_account"]),
             convert_value("to_account", data["to_account"]),
-            format_date_for_column("due_date", data["due_date"]),
+
+            format_date_for_column(
+                "due_date", data["due_date"]
+            ),
+
             convert_value("phone_no", data["phone_no"]),
             data["status"]
         ]
@@ -489,19 +499,35 @@ if page == "Register New Loan":
                 list(LOAN_LEVELS.keys())
             )
 
-           loan_config = LOAN_LEVELS[loan_type]
+            # Get selected loan configuration
+            loan_config = LOAN_LEVELS[loan_type]
 
-          loan_principal = loan_config["amount"]
-          interest_rate = loan_config["interest_rate"]
+            loan_principal = loan_config["amount"]
+            interest_rate = loan_config["rate"]
+            loan_term = loan_config["term"]
 
-        interest_amount = loan_principal * interest_rate / 100
+            # Calculate upfront interest
+            interest_amount = (
+                loan_principal * interest_rate / 100
+            )
 
-       disbursed_amount = loan_principal - interest_amount
+            # Deduct interest before disbursement
+            disbursed_amount = (
+                loan_principal - interest_amount
+            )
 
-        collection_amount = loan_principal
+            # Borrower repays original loan principal
+            collection_amount = loan_principal
 
+            # Calculate due date
             due_date = business_date + timedelta(
                 days=loan_term
+            )
+
+            st.number_input(
+                "Original Loan Principal (ETB)",
+                value=float(loan_principal),
+                disabled=True
             )
 
             st.number_input(
