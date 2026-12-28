@@ -60,14 +60,14 @@ LOAN_LEVELS = {
     },
     "level_2": {
         "amount": 10000,
-        "rate": 10,
+        "rate": 7,
         "term": 30,
         "capital": 45000,
         "group": 1
     },
     "level_3": {
         "amount": 15000,
-        "rate": 15,
+        "rate": 10,
         "term": 45,
         "capital": 45000,
         "group": 1
